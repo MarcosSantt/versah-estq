@@ -270,17 +270,9 @@
     }
     .btn-auth.loading .spinner { display: block; }
     .btn-auth.loading .btn-text { opacity: 0.8; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .alerta {
-      padding: 14px 16px;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 500;
-      margin-bottom: 24px;
-      display: none;
-      align-items: center;
-      gap: 10px;
+    @keyframes spin {
+      from { transform: rotateZ(var(--rz)) rotateX(var(--rx)) rotateY(var(--a0, 0deg)); }
+      to   { transform: rotateZ(var(--rz)) rotateX(var(--rx)) rotateY(var(--a1, 360deg)); }
     }
     .alerta.erro  { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .alerta.ok    { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
@@ -385,9 +377,126 @@
       .form-side { padding: 32px 24px; }
       .brand-logo { width: 160px; }
     }
+
+    /* ── Cena 3D de fundo (cinematográfica) ─────────────────
+       Objetos dourados (caixas, anéis, esferas, emblema) flutuando
+       em perspectiva real. A "câmera" entra num zoom de abertura e
+       depois faz um travelling lento; o mouse/giroscópio dá parallax. */
+    .auth-container { position: relative; z-index: 2; }
+    .scene {
+      position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+      perspective: 1100px; perspective-origin: 50% 45%;
+      background:
+        radial-gradient(60% 50% at 50% 40%, rgba(195,163,101,0.16), transparent 70%),
+        radial-gradient(90% 70% at 50% 110%, rgba(106,102,88,0.18), transparent 60%);
+      animation: sceneFade 2.4s ease both;
+    }
+    .scene::after { /* vinheta */
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(44,42,38,0.16) 100%);
+    }
+    .parallax, .camera { position: absolute; inset: 0; transform-style: preserve-3d; }
+    .parallax { transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1); }
+    .camera {
+      animation:
+        camIntro 3s cubic-bezier(0.16, 1, 0.3, 1) both,
+        camDolly 28s ease-in-out 3s infinite alternate;
+    }
+    @keyframes sceneFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes camIntro {
+      from { transform: translateZ(-1100px) rotateX(14deg) rotateY(-28deg); }
+      to   { transform: translateZ(0) rotateX(0) rotateY(0); }
+    }
+    @keyframes camDolly {
+      0%   { transform: translateZ(0) rotateX(0) rotateY(0); }
+      35%  { transform: translateZ(140px) rotateX(-3deg) rotateY(7deg); }
+      70%  { transform: translateZ(-80px) rotateX(3deg) rotateY(-6deg); }
+      100% { transform: translateZ(60px) rotateX(-1deg) rotateY(3deg) rotateZ(1.5deg); }
+    }
+
+    .obj {
+      position: absolute; left: 50%; top: 50%; transform-style: preserve-3d;
+      transform: translate3d(var(--x), var(--y), var(--z));
+      animation: drift var(--d) ease-in-out var(--delay) infinite alternate;
+    }
+    @keyframes drift {
+      to { transform: translate3d(calc(var(--x) + var(--dx)), calc(var(--y) + var(--dy)), calc(var(--z) + var(--dz))); }
+    }
+    .spin {
+      transform-style: preserve-3d;
+      animation: spin var(--sd) var(--ease, linear) var(--sdelay, 0s) infinite var(--dir, normal);
+    }
+    @keyframes spin {
+      from { transform: rotateX(var(--rx)) rotateY(0deg) rotateZ(var(--rz)); }
+      to   { transform: rotateX(calc(var(--rx) + 360deg)) rotateY(360deg) rotateZ(var(--rz)); }
+    }
+
+    /* Objetos da clínica (dente, implante, escova, espelho, brilho)
+       com espessura real: várias camadas do mesmo desenho empilhadas
+       em Z, faces da frente/trás em dourado claro e laterais mais escuras. */
+    .vobj { position: relative; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); transform-style: preserve-3d; }
+    .vobj .layer { position: absolute; inset: 0; }
+    .vobj svg { width: 100%; height: 100%; overflow: visible; display: block; }
+    .vobj .b { fill: url(#vg-side); }
+    .vobj .d { display: none; }
+    .vobj .face .b { fill: url(#vg-front); stroke: rgba(255,248,230,0.75); stroke-width: 0.8; }
+    .vobj .face .d { display: inline; fill: #fff8e6; opacity: 0.85; }
+    .vobj .face .d.line { fill: none; stroke: #fff8e6; stroke-width: 2.2; stroke-linecap: round; opacity: 0.7; }
+    .vobj .face.front { filter: drop-shadow(0 calc(var(--s) * 0.12) calc(var(--s) * 0.12) rgba(80,60,25,0.22)); }
+    .obj.far .vobj .face.front { filter: none; }
+
+    /* Emblema da Versah num cartão de vidro */
+    .card3d {
+      width: var(--s); height: calc(var(--s) * 1.25); margin: calc(var(--s) * -0.625) calc(var(--s) / -2);
+      border-radius: 18%; display: grid; place-items: center;
+      background: linear-gradient(150deg, rgba(255,255,255,0.85), rgba(255,255,255,0.35));
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 24px 40px -14px rgba(60,45,20,0.35), inset 0 1px 0 #fff;
+    }
+    .card3d img { width: 62%; height: auto; }
+
+    /* Brilhos (estrelinhas de "sorriso limpo") piscando em várias profundidades */
+    .twinkle {
+      width: var(--s); height: var(--s); margin: calc(var(--s) / -2);
+      background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 4C53 38 62 47 96 50C62 53 53 62 50 96C47 62 38 53 4 50C38 47 47 38 50 4Z' fill='%23d9bf86'/%3E%3C/svg%3E");
+      filter: var(--f, none);
+      animation: twinkle var(--tw) ease-in-out var(--twd) infinite;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.15; transform: scale(0.5) rotate(0deg); }
+      50%      { opacity: 1;    transform: scale(1)   rotate(45deg); }
+    }
+
+    @media (max-width: 860px) {
+      .obj.desk { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scene, .camera, .obj, .spin, .twinkle { animation: none !important; }
+    }
   </style>
 </head>
 <body>
+
+<div class="scene" aria-hidden="true">
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="vg-front" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fbf1d6"/><stop offset="0.35" stop-color="#e2c58f"/>
+        <stop offset="0.65" stop-color="#C3A365"/><stop offset="1" stop-color="#9a7a42"/>
+      </linearGradient>
+      <linearGradient id="vg-side" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#a88a52"/><stop offset="1" stop-color="#6b5328"/>
+      </linearGradient>
+      <radialGradient id="vg-mirror" cx="0.35" cy="0.3" r="0.8">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#e9e4da"/><stop offset="1" stop-color="#b9b2a2"/>
+      </radialGradient>
+    </defs>
+  </svg>
+  <div class="parallax" id="scene-parallax">
+    <div class="camera" id="scene-camera"></div>
+  </div>
+</div>
+
 
 <div class="auth-container">
   
@@ -823,5 +932,94 @@
   }
 </script>
 <script>document.getElementById('ano').textContent = new Date().getFullYear();</script>
+<script>
+// ── Cena 3D de fundo do login: objetos da clínica ──
+(function () {
+  const cam = document.getElementById('scene-camera');
+  if (!cam) return;
+
+  // Desenhos (viewBox 100x100). .b = corpo (vira espessura); .d = detalhe só na face.
+  const SHAPES = {
+    dente:
+      '<path class="b" d="M30 10C17 10 11 21 11 34C11 46 17 53 19 63C21 75 23 92 32 92C41 92 41 73 45 67C47 63 53 63 55 67C59 73 59 92 68 92C77 92 79 75 81 63C83 53 89 46 89 34C89 21 83 10 70 10C61 10 57 16 50 16C43 16 39 10 30 10Z"/>' +
+      '<path class="d line" d="M24 26C27 20 33 18 38 20"/>',
+    implante:
+      '<path class="b" d="M28 10C28 4 72 4 72 10L76 26C76 33 24 33 24 26Z"/>' +
+      '<path class="b" d="M42 31H58V40H42Z"/>' +
+      '<path class="b" d="M35 40H65L69 46L62 50L68 56L61 60L66 66L59 70L63 76L57 80L60 86L52 96H48L40 86L43 80L37 76L41 70L34 66L39 60L32 56L38 50L31 46Z"/>' +
+      '<path class="d line" d="M33 14C40 11 50 11 56 12"/>',
+    escova:
+      '<g transform="rotate(-38 50 50)">' +
+      '<path class="b" d="M4 56C4 51 8 49 13 49L60 46C64 46 66 47 68 49H91C94 49 96 51 96 54V58C96 61 94 63 91 63H68C66 65 64 66 60 66L13 63C8 63 4 61 4 56Z"/>' +
+      '<path class="b" d="M70 47V31Q70 29 72 29H74Q76 29 76 31V47Z"/>' +
+      '<path class="b" d="M78 47V29Q78 27 80 27H82Q84 27 84 29V47Z"/>' +
+      '<path class="b" d="M86 47V31Q86 29 88 29H90Q92 29 92 31V47Z"/>' +
+      '<path class="d line" d="M14 53H56"/></g>',
+    espelho:
+      '<path class="b" d="M74 6A20 20 0 1 1 73.9 6Z"/>' +
+      '<path class="b" d="M60 38L66 43L23 93Q19 97 15 94Q11 90 15 86Z"/>' +
+      '<path class="d" d="M74 12A14 14 0 1 1 73.9 12Z"/>' +
+      '<path class="b" d="M74 12A14 14 0 1 1 73.9 12Z" style="fill:url(#vg-mirror);stroke:none"/>',
+    brilho:
+      '<path class="b" d="M50 4C53 38 62 47 96 50C62 53 53 62 50 96C47 62 38 53 4 50C38 47 47 38 50 4Z"/>',
+  };
+
+  // forma, tamanho(px), x(vw), y(vh), z(px), deriva x/y/z(px), giro(s), modo, atraso, só desktop, desfoque
+  const OBJS = [
+    ['dente',    130, -38, -27, -120,  30,  40,  60, 18, 'balanco',   0,   0],
+    ['implante', 120,  40, -29,  -60, -40,  30,  80, 14, 'balanco', 1,   0],
+    ['escova',   160,  35,  31, -260,  20, -50,  90, 12, 'balanco', 2,   0],
+    ['espelho',  130, -39,  29, -200,  40, -30,  70, 13, 'balanco', 1.5, 0],
+    ['brilho',    56, -22, -40,   60,  30, -20,  40, 10, 'volta',   0.3, 0],
+    ['brilho',    40,  46,   6,  -20, -20,  30,  50,  8, 'volta',   0.8, 1],
+    ['dente',     70,  23, -42,   60, -20,  40,  60, 15, 'balanco',   0.8, 1],
+    ['implante',  76, -15,  42,   90,  30, -30,  40, 11, 'balanco', 2.2, 1],
+    ['dente',    200,  -6, -46, -760,  60,  30, 120, 26, 'balanco',   2.5, 1, 3],
+    ['espelho',  110,  45,  -6, -560,  40,  60,  80, 16, 'balanco', 1.2, 1, 2],
+    ['emblema',  100, -46,   4,  -60,  30, -40,  60, 22, 'volta',   1.8, 0],
+    ['emblema',  120,  14,  44, -420, -30,  40,  80, 24, 'volta',   0.6, 1],
+  ];
+
+  const vary = (n, k) => ((Math.sin(n * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1; // pseudo-aleatório estável
+
+  function extrudado(forma, s) {
+    // espessura ~11% do tamanho, camadas a cada 0,7px: sem frestas quando o objeto fica de perfil
+    const prof = s * 0.11, L = Math.max(8, Math.ceil(prof / 0.7)), passo = prof / (L - 1);
+    let h = '<div class="vobj">';
+    for (let i = 0; i < L; i++) {
+      const z = (i - (L - 1) / 2) * passo;
+      const cls = i === L - 1 ? 'layer face front' : i === 0 ? 'layer face' : 'layer';
+      h += `<div class="${cls}" style="transform:translateZ(${z.toFixed(1)}px)"><svg viewBox="0 0 100 100">${SHAPES[forma]}</svg></div>`;
+    }
+    return h + '</div>';
+  }
+
+  const html = [];
+  OBJS.forEach((o, n) => {
+    const [forma, s, x, y, z, dx, dy, dz, sd, modo, delay, desk, blur] = o;
+    const inner = forma === 'emblema'
+      ? '<div class="card3d"><img src="img/favicon.png" alt=""></div>'
+      : extrudado(forma, s);
+    const volta = modo === 'volta';
+    const giro = `<div class="spin" style="--sd:${sd}s;--rx:${Math.round(vary(n,1)*24-12)}deg;--rz:${Math.round(vary(n,2)*30-15)}deg;` +
+      `--a0:${volta ? 0 : -40}deg;--a1:${volta ? 360 : 40}deg;--ease:${volta ? 'linear' : 'ease-in-out'};` +
+      `--dir:${volta ? (n % 2 ? 'reverse' : 'normal') : 'alternate'};--sdelay:-${(delay * 4).toFixed(1)}s">${inner}</div>`;
+    html.push(`<div class="obj${desk ? ' desk' : ''}${blur ? ' far' : ''}" style="--s:${s}px;--x:${x}vw;--y:${y}vh;--z:${z}px;--dx:${dx}px;--dy:${dy}px;--dz:${dz}px;--d:${9 + Math.round(vary(n,3)*8)}s;--delay:-${delay * 3}s;${blur ? `--f:blur(${blur}px);filter:blur(${blur}px)` : ''}">${giro}</div>`);
+  });
+  // brilhos pequenos espalhados em profundidade
+  for (let i = 0; i < 22; i++) {
+    const z = Math.round(-900 + vary(i, 9) * 1100);
+    const blur = z < -500 ? 2 : z > 50 ? 1.5 : 0;
+    html.push(`<div class="obj${i % 2 ? ' desk' : ''}" style="--s:${8 + Math.round(vary(i,4)*14)}px;--x:${Math.round(vary(i,5)*100-50)}vw;--y:${Math.round(vary(i,6)*100-50)}vh;--z:${z}px;--dx:${Math.round(vary(i,7)*60-30)}px;--dy:${-30 - Math.round(vary(i,8)*60)}px;--dz:0px;--d:${8 + Math.round(vary(i,10)*10)}s;--delay:-${Math.round(vary(i,11)*10)}s"><div class="twinkle" style="--tw:${2.5 + vary(i,12)*3}s;--twd:-${(vary(i,13)*4).toFixed(1)}s;${blur ? `--f:blur(${blur}px)` : ''}"></div></div>`);
+  }
+  cam.innerHTML = html.join('');
+
+  // Parallax pelo mouse
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const par = document.getElementById('scene-parallax');
+  const mover = (nx, ny) => { par.style.transform = `rotateY(${nx * 7}deg) rotateX(${-ny * 7}deg)`; };
+  addEventListener('pointermove', e => mover(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5), { passive: true });
+})();
+</script>
 </body>
 </html>
