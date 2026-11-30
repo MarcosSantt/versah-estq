@@ -469,23 +469,74 @@ app.post('/api/estoque/:id/mover', autenticar, async (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────
-// HISTÓRICO — Últimas 50 movimentações do usuário
+// HISTÓRICO
+//   GET /api/historico          → últimas 50 movimentações (lista da aba Histórico)
+//   GET /api/historico?dias=N   → todas as movimentações dos últimos N dias (1–366),
+//                                 usado pelo gráfico do dashboard. Teto de segurança
+//                                 de 10.000 linhas.
 // ─────────────────────────────────────────────────────────
+const MAX_LINHAS_PERIODO = 10000;
+
 app.get('/api/historico', autenticar, async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT id, item_id, item_nome, tipo, quantidade, observacao, lote,
-              TO_CHAR(data_validade, 'YYYY-MM-DD') AS data_validade, criado_em
-       FROM historico_movimentacoes
-       WHERE usuario_id = $1
-       ORDER BY criado_em DESC
-       LIMIT 50`,
-      [req.usuario.id]
-    );
+    const temDias = req.query.dias !== undefined;
+    const dias = parseInt(req.query.dias, 10);
+    if (temDias && (!Number.isInteger(dias) || dias < 1 || dias > 366)) {
+      return res.status(400).json({ erro: 'Parâmetro "dias" deve ser um número entre 1 e 366.' });
+    }
+    const result = temDias
+      ? await pool.query(
+          `SELECT id, item_id, item_nome, tipo, quantidade, observacao, lote,
+                  TO_CHAR(data_validade, 'YYYY-MM-DD') AS data_validade, criado_em
+           FROM historico_movimentacoes
+           WHERE usuario_id = $1
+             AND criado_em >= NOW() - make_interval(days => $2)
+           ORDER BY criado_em DESC
+           LIMIT ${MAX_LINHAS_PERIODO}`,
+          [req.usuario.id, dias]
+        )
+      : await pool.query(
+          `SELECT id, item_id, item_nome, tipo, quantidade, observacao, lote,
+                  TO_CHAR(data_validade, 'YYYY-MM-DD') AS data_validade, criado_em
+           FROM historico_movimentacoes
+           WHERE usuario_id = $1
+           ORDER BY criado_em DESC
+           LIMIT 50`,
+          [req.usuario.id]
+        );
     res.json(result.rows);
   } catch (err) {
     console.error('Erro ao carregar histórico:', err);
     res.status(500).json({ erro: 'Erro ao carregar histórico.' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// RELATÓRIO DE CONSUMO — entradas e saídas somadas por item
+//   GET /api/relatorio/consumo?dias=N  (N = 1–3650; 0 ou ausente = todo o histórico)
+// A soma é feita no banco, então funciona com qualquer volume de movimentações.
+// ─────────────────────────────────────────────────────────
+app.get('/api/relatorio/consumo', autenticar, async (req, res) => {
+  try {
+    const dias = req.query.dias === undefined ? 0 : parseInt(req.query.dias, 10);
+    if (!Number.isInteger(dias) || dias < 0 || dias > 3650) {
+      return res.status(400).json({ erro: 'Parâmetro "dias" deve ser um número entre 0 e 3650.' });
+    }
+    const result = await pool.query(
+      `SELECT item_nome,
+              MAX(item_id) AS item_id,
+              COALESCE(SUM(quantidade) FILTER (WHERE tipo = 'ENTRADA'), 0)::int AS entradas,
+              COALESCE(SUM(quantidade) FILTER (WHERE tipo = 'SAÍDA'),   0)::int AS saidas
+       FROM historico_movimentacoes
+       WHERE usuario_id = $1
+         AND ($2 = 0 OR criado_em >= NOW() - make_interval(days => $2))
+       GROUP BY item_nome`,
+      [req.usuario.id, dias]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Erro ao gerar relatório de consumo:', err);
+    res.status(500).json({ erro: 'Erro ao gerar relatório de consumo.' });
   }
 });
 

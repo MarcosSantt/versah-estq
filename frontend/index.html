@@ -1158,6 +1158,7 @@
 
   let items      = [];
   let historico  = [];
+  let historicoPeriodo = []; // todas as movimentações dos últimos 15 dias (gráfico do dashboard)
   let lotesAlerta = [];
   let paletteResultados = [];
   let paletteIndex = 0;
@@ -1832,9 +1833,30 @@
       document.getElementById('modal-relatorio').style.display = 'none';
   }
 
-  function renderRelatorio(dias) {
-    const dataLimite = new Date();
-    dataLimite.setDate(dataLimite.getDate() - dias);
+  // Soma entradas/saídas por item no período. Usa o servidor (sem limite de
+  // registros); se ele ainda não tiver o endpoint, calcula com o histórico local.
+  async function buscarConsumo(dias) {
+    try {
+      const res = await fetch(`${API}/relatorio/consumo?dias=${dias}`, { headers: authHeaders() });
+      if (res.ok) return await res.json();
+    } catch {}
+    const limite = new Date(); limite.setDate(limite.getDate() - dias);
+    const mapa = {};
+    historico.forEach(h => {
+      if (dias !== 0 && new Date(h.criado_em) < limite) return;
+      const m = mapa[h.item_nome] || (mapa[h.item_nome] = { item_nome: h.item_nome, entradas: 0, saidas: 0 });
+      if (h.tipo === 'ENTRADA') m.entradas += parseFloat(h.quantidade); else m.saidas += parseFloat(h.quantidade);
+    });
+    return Object.values(mapa);
+  }
+
+  let _relatorioPedido = 0;
+  async function renderRelatorio(dias) {
+    const pedido = ++_relatorioPedido;
+    const tbody = document.getElementById('corpo-relatorio-tabela');
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state" style="padding:48px;">Calculando…</td></tr>';
+    const consumo = await buscarConsumo(dias);
+    if (pedido !== _relatorioPedido) return; // o período mudou enquanto carregava
 
     let reportData = {};
     items.forEach(i => {
@@ -1842,23 +1864,17 @@
         nome: i.nome, categoria: obterCategoriaItem(i.id), atual: i.atual, entradas: 0, saidas: 0
       };
     });
-
-    historico.forEach(h => {
-      const dataMov = new Date(h.criado_em);
-      if (dias === 0 || dataMov >= dataLimite) {
-        if (!reportData[h.item_nome]) {
-          reportData[h.item_nome] = { nome: h.item_nome, categoria: '-', atual: '-', entradas: 0, saidas: 0 };
-        }
-        if (h.tipo === 'ENTRADA') reportData[h.item_nome].entradas += parseFloat(h.quantidade);
-        if (h.tipo === 'SAÍDA') reportData[h.item_nome].saidas += parseFloat(h.quantidade);
+    consumo.forEach(c => {
+      if (!reportData[c.item_nome]) {
+        reportData[c.item_nome] = { nome: c.item_nome, categoria: '-', atual: '-', entradas: 0, saidas: 0 };
       }
+      reportData[c.item_nome].entradas += parseFloat(c.entradas) || 0;
+      reportData[c.item_nome].saidas += parseFloat(c.saidas) || 0;
     });
 
     let ativos = Object.values(reportData).filter(i => i.entradas > 0 || i.saidas > 0);
     ativos.sort((a, b) => (b.entradas + b.saidas) - (a.entradas + a.saidas));
 
-    const tbody = document.getElementById('corpo-relatorio-tabela');
-    
     if(ativos.length === 0) {
       tbody.innerHTML = '<tr><td colspan="6" class="empty-state" style="padding:48px;">Nenhuma movimentação registrada neste período.</td></tr>';
     } else {
@@ -1945,9 +1961,13 @@
 
   async function carregarHistorico() {
     try {
-      const res = await fetch(`${API}/historico`, { headers: authHeaders() });
-      if (!res.ok) return;
-      historico = await res.json();
+      const [resLista, resPeriodo] = await Promise.all([
+        fetch(`${API}/historico`, { headers: authHeaders() }),
+        fetch(`${API}/historico?dias=15`, { headers: authHeaders() }),
+      ]);
+      if (!resLista.ok) return;
+      historico = await resLista.json();
+      historicoPeriodo = resPeriodo.ok ? await resPeriodo.json() : historico;
       renderHistorico();
       renderMovimentacoesChart();
       renderAtividade();
@@ -2464,7 +2484,7 @@
   function renderMovimentacoesChart() {
     const wrap = document.getElementById('chart-movimentacoes');
     const DIAS = 14;
-    const buckets = agruparMovimentacoesPorDia(historico, DIAS);
+    const buckets = agruparMovimentacoesPorDia(historicoPeriodo, DIAS);
     const totE = buckets.reduce((s, b) => s + b.entradas, 0);
     const totS = buckets.reduce((s, b) => s + b.saidas, 0);
     document.getElementById('dash-totais').innerHTML = `
@@ -2704,10 +2724,13 @@
       if (!res.ok) { const d = await res.json(); return showErro(d.erro || 'Erro ao remover.'); }
       items = items.filter(i => i.id !== deleteId);
       historico = historico.filter(h => h.item_id !== deleteId);
+      historicoPeriodo = historicoPeriodo.filter(h => h.item_id !== deleteId);
       deleteId = null;
       document.getElementById('modal-delete').style.display = 'none';
       render();
       renderHistorico();
+      renderMovimentacoesChart();
+      renderAtividade();
       showToast('Material removido.');
     } catch {
       showErro('Erro ao remover. Verifique a conexão.');
