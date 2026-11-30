@@ -15,7 +15,6 @@ backend/node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-package-lock.json   # opcional: remova esta linha se quiser versionar o lock
 
 # ── Logs ──
 logs/
