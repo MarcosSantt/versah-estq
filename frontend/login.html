@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Versah | EstoqueControl</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="img/favicon.png">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -88,17 +89,11 @@
       z-index: 10;
     }
 
-    .brand-logo-wrap {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 64px;
-      height: 64px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px;
-      margin-bottom: 32px;
-      backdrop-filter: blur(10px);
+    .brand-logo {
+      display: block;
+      width: 220px;
+      height: auto;
+      margin-bottom: 40px;
     }
 
     .brand-title {
@@ -373,7 +368,7 @@
     @media (max-width: 860px) {
       .auth-container { flex-direction: column; max-width: 480px; }
       .brand-side { padding: 40px 32px; align-items: center; text-align: center; }
-      .brand-logo-wrap { margin-bottom: 24px; }
+      .brand-logo { width: 180px; margin: 0 auto 24px; }
       .brand-title { font-size: 28px; }
       .brand-sub { font-size: 15px; max-width: 100%; }
       .brand-footer { display: none; }
@@ -383,7 +378,7 @@
       body { padding: 16px; }
       .brand-side { padding: 32px 24px; }
       .form-side { padding: 32px 24px; }
-      .brand-logo-wrap { width: 56px; height: 56px; }
+      .brand-logo { width: 160px; }
     }
   </style>
 </head>
@@ -394,17 +389,12 @@
   <!-- Seção da Marca (Esquerda) -->
   <div class="brand-side">
     <div class="brand-header">
-      <div class="brand-logo-wrap">
-        <svg width="32" height="32" viewBox="0 0 24 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 0C5.373 0 0 5.373 0 12C0 15.9 1.87 19.37 4.77 21.6L12 36L19.23 21.6C22.13 19.37 24 15.9 24 12C24 5.373 18.627 0 12 0Z" fill="#C3A365"/>
-          <circle cx="12" cy="12" r="5" fill="#FFFFFF"/>
-        </svg>
-      </div>
-      <h1 class="brand-title">Versah <span>Estoque</span></h1>
+      <img class="brand-logo" src="img/logo-versah.png" alt="Clínica Versah — Odontologia e bem-estar">
+      <h1 class="brand-title">Controle de <span>Estoque</span></h1>
       <p class="brand-sub">Gestão inteligente e segura de materiais e insumos da sua clínica.</p>
     </div>
     <div class="brand-footer">
-      &copy; 2024 Versah. Todos os direitos reservados.
+      &copy; <span id="ano"></span> Clínica Versah. Todos os direitos reservados.
     </div>
   </div>
 
@@ -827,5 +817,6 @@
     toastTimeout = setTimeout(() => el.classList.remove('show'), 3500);
   }
 </script>
+<script>document.getElementById('ano').textContent = new Date().getFullYear();</script>
 </body>
 </html>
