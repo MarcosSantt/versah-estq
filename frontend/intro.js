@@ -46,7 +46,7 @@
   @keyframes vi-avanca { to { transform: scale(3.2); filter: blur(6px); } }
 
   #vintro .logo {
-    position: relative; width: min(80vw, 580px); aspect-ratio: 720 / 302;
+    position: relative; width: min(80vw, 580px, calc((70vh - 90px) * 2.38)); aspect-ratio: 720 / 302;
     opacity: 0; filter: blur(14px); transform: scale(1.14);
     -webkit-mask-image: linear-gradient(to top, #000 45%, transparent 75%);
             mask-image: linear-gradient(to top, #000 45%, transparent 75%);
